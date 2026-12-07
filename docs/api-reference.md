@@ -89,7 +89,7 @@ Create a new project.
 |---|---|---|---|
 | `session` | string | no | Optional legacy session identifier kept for wire compatibility. Ignored by v1 hosts — no host reads it; authentication is carried by the API key header instead. |
 
-**Responses:** `200` success · `400` bad_request · `401` unauthorized · `403` forbidden · `500` internal_error
+**Responses:** `200` success · `400` bad_request · `401` unauthorized · `403` forbidden · `409` failed_precondition · `500` internal_error
 
 **Success body (200):**
 
@@ -109,10 +109,10 @@ Open a project by path.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `path` | string | no | Full path to the project file to open (e.g. *.zp / *.xmlz). |
+| `path` | string | no | Full path to the project file to open (e.g. *.zp / *.xmlz). Encrypted execute-only projects, plugins, projects in the old .xml format and projects you have no read access to cannot be opened: the call fails with 400 and says why. |
 | `session` | string | no | Optional legacy session identifier kept for wire compatibility. Ignored by v1 hosts — no host reads it; authentication is carried by the API key header instead. |
 
-**Responses:** `200` success · `400` bad_request · `401` unauthorized · `403` forbidden · `404` not_found · `500` internal_error
+**Responses:** `200` success · `400` bad_request · `401` unauthorized · `403` forbidden · `404` not_found · `409` failed_precondition · `500` internal_error
 
 **Success body (200):**
 
@@ -136,7 +136,7 @@ Save the open project.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `path` | string | no | Optional target file path ("save as"). When null/empty the project is saved in place to its existing file. A path is REQUIRED the first time a freshly created project is saved (it has no file yet). |
+| `path` | string | no | Optional target file path ("save as"). When null/empty the project is saved in place to its existing file. A path is REQUIRED the first time a freshly created project is saved (it has no file yet). That first save does not overwrite an existing file: when the path is taken the call fails with 409 and the project stays unsaved. |
 | `session` | string | no | Optional legacy session identifier kept for wire compatibility. Ignored by v1 hosts — no host reads it; authentication is carried by the API key header instead. |
 
 **Responses:** `200` success · `400` bad_request · `401` unauthorized · `403` forbidden · `409` project_not_open · `404` not_found · `409` failed_precondition · `500` internal_error
@@ -186,7 +186,7 @@ Run the open project — executes project code incl. OwnCode (RCE class).
 |---|---|---|---|
 | `session` | string | no | Optional legacy session identifier kept for wire compatibility. Ignored by v1 hosts — no host reads it; authentication is carried by the API key header instead. |
 
-**Responses:** `200` success · `400` bad_request · `401` unauthorized · `403` forbidden · `409` project_not_open · `404` not_found · `500` internal_error
+**Responses:** `200` success · `400` bad_request · `401` unauthorized · `403` forbidden · `409` project_not_open · `404` not_found · `409` failed_precondition · `500` internal_error
 
 **Success body (200):**
 
@@ -254,7 +254,7 @@ _(empty object)_
 
 `debug_pause` · tier **T2** · scope `project:run`
 
-Pause the debug run after the current cube finishes (resumable; project_stop interrupts the cube instead).
+Pause the debug run after the current cube finishes (resumable; project_stop pauses it the same way).
 
 **Request body:**
 
@@ -1677,6 +1677,7 @@ Add a task — imports a project whose code (incl. OwnCode) runs on start (RCE c
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `path` | string | no | Absolute path to an existing project file (.zp/.zpproj/.vsproj; on ZennoDroid .droid instead of .zp). |
+| `name` | string | no | Optional task name. Omitted or blank, the task is named after the project file, as in the runner. Leading and trailing spaces are trimmed. Free text: names need not be unique. |
 
 **Responses:** `200` success · `400` bad_request · `401` unauthorized · `403` forbidden · `500` internal_error
 
@@ -1685,7 +1686,7 @@ Add a task — imports a project whose code (incl. OwnCode) runs on start (RCE c
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `id` | string | no | GUID assigned to the newly imported task; use it to address the task in all other endpoints. |
-| `name` | string | no | Display name of the created task, taken from the imported project. |
+| `name` | string | no | Display name of the created task: the requested name, or the project file's name when none was given. |
 
 ### `DELETE /tasks/{id}`
 
@@ -1696,6 +1697,29 @@ Remove a task (interrupts running threads first).
 **Path parameters:** `id`.
 
 **Responses:** `204` success · `400` bad_request · `401` unauthorized · `403` forbidden · `404` not_found · `409` task_scheduler_owned · `500` internal_error
+
+### `PUT /tasks/{id}/name`
+
+`task_rename` · tier **T1** · scope `task:edit`
+
+Rename a task (an empty name restores the project's).
+
+**Path parameters:** `id`.
+
+**Request body:**
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `name` | string | no | The task's new name, the same as renaming it in the runner. Leading and trailing spaces are trimmed, and an empty name restores the one taken from the project file. Free text with no length limit or character restrictions, and names need not be unique. |
+
+**Responses:** `200` success · `400` bad_request · `401` unauthorized · `403` forbidden · `404` not_found · `409` task_scheduler_owned · `500` internal_error
+
+**Success body (200):**
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `id` | string | no | GUID of the renamed task. |
+| `name` | string | no | The task's name after the change, read back from the task. |
 
 ### `POST /tasks/{id}/start`
 

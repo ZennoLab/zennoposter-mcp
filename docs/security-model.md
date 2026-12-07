@@ -92,7 +92,14 @@ install**, because a runner with nobody at the keyboard has to keep working, and
 (`T3` by default, the OS-level/RCE-class operations), how long a call waits, whether an unanswered
 call is refused or allowed, and any operations to leave out.
 
-What an integration sees when it is on:
+One rule holds even while that setting is off. Before the product's built-in AI deletes something
+from the open project (a cube, variables, lists, tables, Google Spreadsheets, input settings),
+ProjectMaker asks the person at the editor, and the deletion does not run until they allow it. A key
+you issued yourself is not asked. In the same dialog, under **Before deleting from the project**, the
+owner can extend the question to every key or switch it off. A deletion nobody answers is always
+refused.
+
+What an integration sees when a call is held:
 
 - The call **blocks** while somebody decides. Nothing is returned, no job id, no polling handle:
   budget a client timeout longer than the owner's wait, or expect your own timeout to fire first.
@@ -101,6 +108,9 @@ What an integration sees when it is on:
   insufficient, so retrying with a bigger key changes nothing.
 - Nothing is retried for you. The confirmation is gone once it is answered, and a new call raises a
   new one.
+- An approval is for the project that was open when the call was held. If another project is the
+  open one by the time a person answers, the call is refused with `confirmation_rejected` and
+  changes nothing.
 
 The queue belongs to the process that parked the call, so a call to ProjectMaker is released through
 ProjectMaker. `GET /api/v1/confirmations` lists what that host is holding, and

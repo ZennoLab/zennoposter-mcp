@@ -338,7 +338,7 @@ Every HTTP call to the PublicApi can carry the `X-ZP-Client` header to identify 
 client. The value uses `name/version` format:
 
 ```
-X-ZP-Client: mcp-zennoposter/0.6.0
+X-ZP-Client: mcp-zennoposter/0.7.0
 ```
 
 The four official MCP sidecars each set it automatically:

@@ -33,7 +33,7 @@ The table below is the complete set of `error` codes this version returns.
 | `403` | `confirmation_timeout` | Same gate, but nobody answered within the owner's wait. Body carries `confirmationId`. | Auth gate, after authorization. |
 | `404` | `not_found` | Three distinct origins, same code: (a) the path/verb resolves to no known operation; (b) on the ZennoPoster host, the operation was resolved and authorized, but the task, instance, tab or element it addresses doesn't exist — e.g. `GET /tasks/{id}` with an unknown `id`; (c) on the ProjectMaker host, the action, variable, list, table or spreadsheet the call names doesn't exist in the open project, or the file passed to `POST /projects/open` doesn't exist. "No project is open at all" is **not** a `404` — see `project_not_open`. | (a) Auth gate; (b) ZennoPoster/Instance domain handlers; (c) ProjectMaker domain handlers. |
 | `409` | `project_not_open` | Every `/projects/current/*` operation on the ProjectMaker host needs an open project and the editor has none (e.g. right after `POST /projects/current/close` of the last tab in a race, or before any project was opened). Open or create a project first (`POST /projects/open`, `POST /projects`). | ProjectMaker domain handlers. |
-| `409` | `failed_precondition` | The open project is not in a state that allows the call: `POST /projects/current/close` with unsaved changes and no `discardUnsavedChanges: true`, or while the project is running/being debugged; `POST /projects/current/save` when the target file exists and the user declined to overwrite it. | ProjectMaker domain handlers. |
+| `409` | `failed_precondition` | The open project is not in a state that allows the call: `POST /projects/current/close` with unsaved changes and no `discardUnsavedChanges: true`, or while the project is running/being debugged; `POST /projects/current/save` of a never-saved project to a path where a file already exists; `POST /projects` or `POST /projects/open` of a file that is not open yet when the editor already holds the maximum number of project tabs (100) — close projects you no longer need first. | ProjectMaker domain handlers. |
 | `404` | `session_not_found` | `GET/POST /api/v1/sessions/{id}` — no open `WaitForUserAction` window with that id. | Sessions domain, ZennoPoster host only. |
 | `409` | `no_active_interaction` | `POST /sessions/{id}/complete` targets a `WaitForUserAction` window that is no longer open — already completed, or the window/task closed. `instance:interact` calls do **not** return this: driving tabs/DOM needs no open session. | Sessions domain, ZennoPoster host only. |
 | `409` | `session_expired` | *Declared in the contract for a session whose window closed before `complete` was called.* **Not returned by this version** — treat it as reserved, not as a code you will actually see in v1. | Sessions domain (reserved). |
@@ -46,6 +46,7 @@ The table below is the complete set of `error` codes this version returns.
 | `500` | `internal_error` | Unhandled server-side failure. | Any operation. |
 | `501` | `not_implemented` | The path/verb is a declared operation that isn't wired to a handler on this host. No operation is in that state in this version; the code stays in the contract for whatever is declared ahead of its implementation next. | Auth gate. |
 | `503` | `service_unavailable` | The AI/PublicApi runtime master-switch is off — every call is refused before the key is even checked. | Auth gate, checked before key/operation detail. |
+| `503` | `key_registry_unreadable` | A key was presented, but the host cannot read its key registry with the current ZennoLab account's key (the file is damaged or was written by another account), so no key is accepted. The host's owner fixes it on the Api-Keys settings page. | Auth gate, after the key check; not counted against the failed-authentication limit. |
 
 ## A note on 409
 
@@ -69,8 +70,10 @@ well-authorized but the runtime context it needs (an open interaction window) is
    credential first: retrying the same rejected key in a loop is what put you here.
 5. **`501`** — the operation is declared in the contract but not wired on this host
    (`isAvailable: false` in `/capabilities` for that `operationId`); don't call it.
-6. **`503`** — the AI/PublicApi master-switch is off host-side; nothing will succeed until it's
-   turned back on. Not something a client can work around.
+6. **`503`** — `service_unavailable`: the AI/PublicApi master-switch is off host-side; nothing will
+   succeed until it's turned back on. `key_registry_unreadable`: the host cannot read its key registry;
+   nothing will succeed until its owner fixes it on the Api-Keys settings page. Neither is something a
+   client can work around.
 7. **`409 dom_unavailable`** — transient; retry the DOM-text call rather than treating it as a
    permanent failure.
 8. **`413`** — your request body exceeds the host's upload limit; this is a safety cap (default

@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "ZennoLab PublicApi",
-    "version": "1.5.0",
+    "version": "1.6.0",
     "description": "Versioned, transport-neutral control plane for ProjectMaker and ZennoPoster."
   },
   "servers": [
@@ -258,6 +258,9 @@
           "403": {
             "description": "Missing scope or tier exceeded"
           },
+          "409": {
+            "description": "failed_precondition: Too many projects are open in the editor \u2014 close some before creating or opening another (RESULT_FAILED_PRECONDITION)."
+          },
           "500": {
             "description": "Internal error"
           }
@@ -282,7 +285,7 @@
                 "properties": {
                   "path": {
                     "type": "string",
-                    "description": "Full path to the project file to open (e.g. *.zp / *.xmlz)."
+                    "description": "Full path to the project file to open (e.g. *.zp / *.xmlz). Encrypted execute-only projects, plugins, projects in the old .xml format and projects you have no read access to cannot be opened: the call fails with 400 and says why."
                   },
                   "session": {
                     "type": "string",
@@ -347,6 +350,9 @@
           "404": {
             "description": "not_found: The referenced project/action/variable/list/table/spreadsheet does not exist (RESULT_NOT_FOUND)."
           },
+          "409": {
+            "description": "failed_precondition: Too many projects are open in the editor \u2014 close some before creating or opening another (RESULT_FAILED_PRECONDITION)."
+          },
           "500": {
             "description": "Internal error"
           }
@@ -371,7 +377,7 @@
                 "properties": {
                   "path": {
                     "type": "string",
-                    "description": "Optional target file path (\u0022save as\u0022). When null/empty the project is saved in place to its existing file. A path is REQUIRED the first time a freshly created project is saved (it has no file yet)."
+                    "description": "Optional target file path (\u0022save as\u0022). When null/empty the project is saved in place to its existing file. A path is REQUIRED the first time a freshly created project is saved (it has no file yet). That first save does not overwrite an existing file: when the path is taken the call fails with 409 and the project stays unsaved."
                   },
                   "session": {
                     "type": "string",
@@ -570,7 +576,7 @@
             "description": "Missing scope or tier exceeded"
           },
           "409": {
-            "description": "project_not_open: No project is open in the editor \u2014 open or create one first (RESULT_PROJECT_NOT_OPEN)."
+            "description": "failed_precondition: The project is not in a state that allows this operation (RESULT_FAILED_PRECONDITION)."
           },
           "404": {
             "description": "not_found: The referenced project/action/variable/list/table/spreadsheet does not exist (RESULT_NOT_FOUND)."
@@ -757,7 +763,7 @@
     "/api/v1/projects/current/debug/pause": {
       "post": {
         "operationId": "debug_pause",
-        "summary": "Pause the debug run after the current cube finishes (resumable; project_stop interrupts the cube instead)",
+        "summary": "Pause the debug run after the current cube finishes (resumable; project_stop pauses it the same way)",
         "tags": [
           "ProjectMaker"
         ],
@@ -8104,6 +8110,10 @@
                   "path": {
                     "type": "string",
                     "description": "Absolute path to an existing project file (.zp/.zpproj/.vsproj; on ZennoDroid .droid instead of .zp)."
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Optional task name. Omitted or blank, the task is named after the project file, as in the runner. Leading and trailing spaces are trimmed. Free text: names need not be unique."
                   }
                 }
               }
@@ -8124,7 +8134,7 @@
                     },
                     "name": {
                       "type": "string",
-                      "description": "Display name of the created task, taken from the imported project."
+                      "description": "Display name of the created task: the requested name, or the project file\u0027s name when none was given."
                     }
                   }
                 }
@@ -8249,6 +8259,83 @@
         "responses": {
           "204": {
             "description": "No Content"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Missing or invalid key"
+          },
+          "403": {
+            "description": "Missing scope or tier exceeded"
+          },
+          "404": {
+            "description": "not_found: The referenced resource (task/instance/tab/element/key) does not exist."
+          },
+          "409": {
+            "description": "task_scheduler_owned: The task is owned by a scheduler job and cannot be deleted directly."
+          },
+          "500": {
+            "description": "Internal error"
+          }
+        }
+      }
+    },
+    "/api/v1/tasks/{id}/name": {
+      "put": {
+        "operationId": "task_rename",
+        "summary": "Rename a task (an empty name restores the project\u0027s)",
+        "tags": [
+          "ZennoPoster"
+        ],
+        "x-risk-tier": 1,
+        "x-implemented": true,
+        "x-required-scope": "task:edit",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "The task\u0027s new name, the same as renaming it in the runner. Leading and trailing spaces are trimmed, and an empty name restores the one taken from the project file. Free text with no length limit or character restrictions, and names need not be unique."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "GUID of the renamed task."
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "The task\u0027s name after the change, read back from the task."
+                    }
+                  }
+                }
+              }
+            }
           },
           "400": {
             "description": "Bad request"
