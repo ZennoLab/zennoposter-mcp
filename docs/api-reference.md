@@ -280,7 +280,8 @@ Debugger state (running/paused/stopping/idle), current cube, breakpoint and fail
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `state` | enum(Idle \| Running \| Paused \| Stopping) | yes | Where the run stands: Idle (no run in progress) \| Running (a cube is executing) \| Paused (stopped between cubes, can be continued) \| Stopping (pause/stop requested, waiting for the current cube to finish). |
+| `state` | enum(Idle \| Running \| Paused \| Stopping) | yes | Where the run stands: Idle (no run in progress) \| Running (a cube is executing, or the run is starting, see starting) \| Paused (stopped between cubes, can be continued) \| Stopping (pause/stop requested, waiting for the current cube to finish). |
+| `starting` | boolean | yes | True while a run accepted by project_start is still being prepared (saving the project, launching the browser) and no cube runs yet; state reads Running meanwhile. project_stop cancels such a start; debug_step, debug_run and debug_pause are refused until this is false. |
 | `groupId` | string | no | Id of the group containing the cube the debugger is on. Null when no cube is current. |
 | `actionId` | string | no | Id of the cube the debugger is on: the one about to execute when Paused, the executing one when Running. Null when no cube is current (e.g. Idle after the project reached its end). |
 | `breakpointHit` | boolean | yes | True when the current cube has a breakpoint set — i.e. the pause is a breakpoint hit. |
@@ -2444,7 +2445,7 @@ PNG screenshot of the tab: the viewport by default or the top of the whole page 
 
 `traffic_list` · tier **T0** · scope `instance:read`
 
-Network log of the active tab: one row per request (id, method, url, domain, http status, state, startedAt, contentType) with filters and offset/limit paging; bodies via traffic_request_get. Authorization and cookie values are redacted.
+Network log of the active tab: one row per request (id, method, url, domain, http status, state, startedAt, contentType) with filters and offset/limit paging; bodies via traffic_request_get. Authorization, Proxy-Authorization and cookie values are masked; headers whose names contain token, secret, api-key, apikey, csrf, xsrf or session are masked whole. URL query parameters and JSON/form fields named access_token, refresh_token, id_token, token, code, client_secret, password, passwd, api_key, apikey, key, secret, signature, sig, X-Amz-Signature, X-Amz-Credential or X-Amz-Security-Token are masked; form fields pass and pwd are also masked. Matching is case-insensitive and values become <redacted>. Other content, including unsupported or malformed bodies, may still contain secrets. Reading headers and bodies requires instance:interact (T1); listing traffic requires instance:read (T0). Bodies are limited to 50 MiB per request/response: larger bodies return bodyAvailable=false and bodyUnavailableReason=body_exceeds_50_MiB_limit. A known Content-Length over the limit is rejected before fetching the body; binary bodies with known Content-Length are not fetched when includeBinary=false. When the browser reports no size, its transport returns the whole body before the size can be checked; compressed bodies are also checked after retrieval..
 
 **Path parameters:** `id`.
 
@@ -2485,9 +2486,9 @@ Network log of the active tab: one row per request (id, method, url, domain, htt
 
 ### `GET /instances/{id}/traffic/{requestId}`
 
-`traffic_request_get` · tier **T0** · scope `instance:read`
+`traffic_request_get` · tier **T1** · scope `instance:interact`
 
-One request of the active tab's network log: parsed request/response headers, cookies and bodies (text decoded, binary as base64 on request) in a startIndex/maxCharacters window. A body is readable only while the page that produced it is loaded - bodyAvailable says so. Authorization and cookie values are redacted.
+One request of the active tab's network log: parsed request/response headers, cookies and bodies (text decoded, binary as base64 on request) in a startIndex/maxCharacters window. A body is readable only while the page that produced it is loaded - bodyAvailable says so. Authorization, Proxy-Authorization and cookie values are masked; headers whose names contain token, secret, api-key, apikey, csrf, xsrf or session are masked whole. URL query parameters and JSON/form fields named access_token, refresh_token, id_token, token, code, client_secret, password, passwd, api_key, apikey, key, secret, signature, sig, X-Amz-Signature, X-Amz-Credential or X-Amz-Security-Token are masked; form fields pass and pwd are also masked. Matching is case-insensitive and values become <redacted>. Other content, including unsupported or malformed bodies, may still contain secrets. Reading headers and bodies requires instance:interact (T1); listing traffic requires instance:read (T0). Bodies are limited to 50 MiB per request/response: larger bodies return bodyAvailable=false and bodyUnavailableReason=body_exceeds_50_MiB_limit. A known Content-Length over the limit is rejected before fetching the body; binary bodies with known Content-Length are not fetched when includeBinary=false. When the browser reports no size, its transport returns the whole body before the size can be checked; compressed bodies are also checked after retrieval..
 
 **Path parameters:** `id`, `requestId`.
 

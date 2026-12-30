@@ -102,7 +102,7 @@ curl -X POST -H "Authorization: Bearer <api-key>" -d '{}' http://localhost:5299/
 # → статус показывает Stopping, пока кубик не завершится, затем Paused; debug/step или debug/run продолжают с этого места
 ```
 
-`state` принимает значения `Idle` (продолжать нечего — прогон не запускался или проект дошёл до конца), `Running`, `Paused` (между кубиками: точка остановки, шаг, пауза или упавший кубик) и `Stopping` (запрошена пауза или остановка, текущий кубик ещё завершается). На упавшем кубике прогон остаётся на паузе **на нём** с `actionFailed: true` и текстом ошибки в `executionError`. Повторный шаг или запуск, пока кубик ещё исполняется, отклоняется с `409 failed_precondition`; `debug/pause` и `/projects/current/stop` на паузе — успешные no-op, ни один из них не исполняет кубик. Сразу после `project_start` есть короткое окно, когда статус уже показывает `Running`, а отладчик ещё не стартовал: шаг, запуск, пауза и остановка в нём отклоняются тем же `409 failed_precondition` — опросите `debug/status` и повторите, когда состояние станет `Running` или `Paused`. `debug/step` и `debug/run` принимают необязательное `{"fromCursor": true|false}` на случай, когда курсор в редакторе сдвинули с кубика, на котором прогон остановился: `true` — продолжить с курсора, `false` — с остановленного кубика, без параметра — по сохранённому выбору пользователя в ProjectMaker. Готовый smoke-прогон этого цикла — `test/Smoke/publicapi-debug-stepping.ps1` в репозитории продукта.
+`state` принимает значения `Idle` (продолжать нечего — прогон не запускался или проект дошёл до конца), `Running`, `Paused` (между кубиками: точка остановки, шаг, пауза или упавший кубик) и `Stopping` (запрошена пауза или остановка, текущий кубик ещё завершается). На упавшем кубике прогон остаётся на паузе **на нём** с `actionFailed: true` и текстом ошибки в `executionError`. Повторный шаг или запуск, пока кубик ещё исполняется, отклоняется с `409 failed_precondition`; `debug/pause` и `/projects/current/stop` на паузе — успешные no-op, ни один из них не исполняет кубик. Сразу после `project_start` проект сохраняется и запускается браузер, и только потом идёт первый кубик; всё это время статус показывает `Running` с `starting: true`. Шаг, запуск и пауза в это время отклоняются тем же `409 failed_precondition`: опросите `debug/status` и повторите, когда `starting` станет `false`. `/projects/current/stop` в это время отменяет запуск, и ни один кубик не выполняется; если браузер уже запускается, статус показывает `Stopping`, пока запуск браузера не завершится. `debug/step` и `debug/run` принимают необязательное `{"fromCursor": true|false}` на случай, когда курсор в редакторе сдвинули с кубика, на котором прогон остановился: `true` — продолжить с курсора, `false` — с остановленного кубика, без параметра — по сохранённому выбору пользователя в ProjectMaker. Готовый smoke-прогон этого цикла — `test/Smoke/publicapi-debug-stepping.ps1` в репозитории продукта.
 
 ### Задачи ZennoPoster (`task:*`) — хост = ZennoPoster Core
 
@@ -234,8 +234,8 @@ curl -H "Authorization: Bearer <api-key>" "http://localhost:5299/api/v1/code-api
 ```json
 {
   "host": "zennoposter",
-  "version": "1.6.0",
-  "productVersion": "7.9.3.0",
+  "version": "1.7.0",
+  "productVersion": "7.9.5.0",
   "currentScopes": ["task:read", "task:control"],
   "currentMaxTier": 2,
   "operations": [
@@ -256,4 +256,4 @@ curl -H "Authorization: Bearer <api-key>" "http://localhost:5299/api/v1/code-api
 
 `version` — версия контракта, которую обслуживает хост, `productVersion` — сборка продукта за ним, так что один вызов говорит, с чем именно вы общаетесь; пустой `productVersion` означает, что хост его не сообщает. Сопоставление обоих с релизами MCP-серверов — в [compatibility.md](compatibility.md).
 
-<!-- translated-from: developer-guide.md 4418184df8ab2e58eb5ebbf81850815167bc9ad0 -->
+<!-- translated-from: developer-guide.md 70ea392d75d12afb5d387d371151efa5de05b5d1 -->

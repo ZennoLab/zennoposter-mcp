@@ -134,10 +134,12 @@ curl -X POST -H "Authorization: Bearer <api-key>" -d '{}' http://localhost:5299/
 requested, the current cube is still finishing). On a failed cube the run stays paused **on** that cube
 with `actionFailed: true` and its message in `executionError`. A second step or run while a cube is
 still executing is refused with `409 failed_precondition`; `debug/pause` and `/projects/current/stop`
-on a paused run are successful no-ops — neither executes a cube. Right after `project_start` there is
-a short window in which the status already reads `Running` but the debugger has not started yet: step,
-run, pause and stop are refused with the same `409 failed_precondition` there — poll `debug/status`
-and retry once it is `Running` or `Paused`. `debug/step` and `debug/run` accept an
+on a paused run are successful no-ops — neither executes a cube. Right after `project_start` the
+project is saved and the browser launched before the first cube; the status reads `Running` with
+`starting: true` meanwhile. Step, run and pause are refused there with the same
+`409 failed_precondition`: poll `debug/status` and retry once `starting` is `false`.
+`/projects/current/stop` cancels such a start instead, so no cube runs; if the browser launch is
+already under way, the status reads `Stopping` until it finishes. `debug/step` and `debug/run` accept an
 optional `{"fromCursor": true|false}` for the case where the editor cursor was moved away from the cube
 the run paused on: `true` continues from the cursor, `false` from the paused cube, omitted follows the
 user's saved ProjectMaker choice. A ready-made smoke run of this loop is `test/Smoke/publicapi-debug-stepping.ps1`
@@ -355,8 +357,8 @@ without one — see below):
 ```json
 {
   "host": "zennoposter",
-  "version": "1.6.0",
-  "productVersion": "7.9.3.0",
+  "version": "1.7.0",
+  "productVersion": "7.9.5.0",
   "currentScopes": ["task:read", "task:control"],
   "currentMaxTier": 2,
   "operations": [

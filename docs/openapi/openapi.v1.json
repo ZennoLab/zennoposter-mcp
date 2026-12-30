@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "ZennoLab PublicApi",
-    "version": "1.6.0",
+    "version": "1.7.0",
     "description": "Versioned, transport-neutral control plane for ProjectMaker and ZennoPoster."
   },
   "servers": [
@@ -841,7 +841,11 @@
                         "Paused",
                         "Stopping"
                       ],
-                      "description": "Where the run stands: Idle (no run in progress) | Running (a cube is executing) | Paused (stopped between cubes, can be continued) | Stopping (pause/stop requested, waiting for the current cube to finish)."
+                      "description": "Where the run stands: Idle (no run in progress) | Running (a cube is executing, or the run is starting, see starting) | Paused (stopped between cubes, can be continued) | Stopping (pause/stop requested, waiting for the current cube to finish)."
+                    },
+                    "starting": {
+                      "type": "boolean",
+                      "description": "True while a run accepted by project_start is still being prepared (saving the project, launching the browser) and no cube runs yet; state reads Running meanwhile. project_stop cancels such a start; debug_step, debug_run and debug_pause are refused until this is false."
                     },
                     "groupId": {
                       "type": "string",
@@ -866,6 +870,7 @@
                   },
                   "required": [
                     "state",
+                    "starting",
                     "breakpointHit",
                     "actionFailed"
                   ]
@@ -11231,7 +11236,7 @@
     "/api/v1/instances/{id}/traffic": {
       "get": {
         "operationId": "traffic_list",
-        "summary": "Network log of the active tab: one row per request (id, method, url, domain, http status, state, startedAt, contentType) with filters and offset/limit paging; bodies via traffic_request_get. Authorization and cookie values are redacted",
+        "summary": "Network log of the active tab: one row per request (id, method, url, domain, http status, state, startedAt, contentType) with filters and offset/limit paging; bodies via traffic_request_get. Authorization, Proxy-Authorization and cookie values are masked; headers whose names contain token, secret, api-key, apikey, csrf, xsrf or session are masked whole. URL query parameters and JSON/form fields named access_token, refresh_token, id_token, token, code, client_secret, password, passwd, api_key, apikey, key, secret, signature, sig, X-Amz-Signature, X-Amz-Credential or X-Amz-Security-Token are masked; form fields pass and pwd are also masked. Matching is case-insensitive and values become \u003Credacted\u003E. Other content, including unsupported or malformed bodies, may still contain secrets. Reading headers and bodies requires instance:interact (T1); listing traffic requires instance:read (T0). Bodies are limited to 50 MiB per request/response: larger bodies return bodyAvailable=false and bodyUnavailableReason=body_exceeds_50_MiB_limit. A known Content-Length over the limit is rejected before fetching the body; binary bodies with known Content-Length are not fetched when includeBinary=false. When the browser reports no size, its transport returns the whole body before the size can be checked; compressed bodies are also checked after retrieval.",
         "tags": [
           "Instance"
         ],
@@ -11476,13 +11481,13 @@
     "/api/v1/instances/{id}/traffic/{requestId}": {
       "get": {
         "operationId": "traffic_request_get",
-        "summary": "One request of the active tab\u0027s network log: parsed request/response headers, cookies and bodies (text decoded, binary as base64 on request) in a startIndex/maxCharacters window. A body is readable only while the page that produced it is loaded - bodyAvailable says so. Authorization and cookie values are redacted",
+        "summary": "One request of the active tab\u0027s network log: parsed request/response headers, cookies and bodies (text decoded, binary as base64 on request) in a startIndex/maxCharacters window. A body is readable only while the page that produced it is loaded - bodyAvailable says so. Authorization, Proxy-Authorization and cookie values are masked; headers whose names contain token, secret, api-key, apikey, csrf, xsrf or session are masked whole. URL query parameters and JSON/form fields named access_token, refresh_token, id_token, token, code, client_secret, password, passwd, api_key, apikey, key, secret, signature, sig, X-Amz-Signature, X-Amz-Credential or X-Amz-Security-Token are masked; form fields pass and pwd are also masked. Matching is case-insensitive and values become \u003Credacted\u003E. Other content, including unsupported or malformed bodies, may still contain secrets. Reading headers and bodies requires instance:interact (T1); listing traffic requires instance:read (T0). Bodies are limited to 50 MiB per request/response: larger bodies return bodyAvailable=false and bodyUnavailableReason=body_exceeds_50_MiB_limit. A known Content-Length over the limit is rejected before fetching the body; binary bodies with known Content-Length are not fetched when includeBinary=false. When the browser reports no size, its transport returns the whole body before the size can be checked; compressed bodies are also checked after retrieval.",
         "tags": [
           "Instance"
         ],
-        "x-risk-tier": 0,
+        "x-risk-tier": 1,
         "x-implemented": true,
-        "x-required-scope": "instance:read",
+        "x-required-scope": "instance:interact",
         "parameters": [
           {
             "name": "id",
@@ -11582,7 +11587,7 @@
                               }
                             }
                           },
-                          "description": "Headers as sent/received; Authorization, Proxy-Authorization, Cookie, Set-Cookie, X-Api-Key and X-Auth-Token values are redacted."
+                          "description": "Headers with authorization/cookie values redacted and names containing token, secret, api-key, apikey, csrf, xsrf or session masked whole."
                         },
                         "cookies": {
                           "type": "string",
@@ -11625,7 +11630,7 @@
                         },
                         "bodyUnavailableReason": {
                           "type": "string",
-                          "description": "pending, blocked, or navigated_away_or_evicted (bodies are readable only while the page that produced them is loaded); null when available."
+                          "description": "pending, blocked, navigated_away_or_evicted, or body_exceeds_50_MiB_limit; null when available."
                         }
                       },
                       "required": [
@@ -11656,7 +11661,7 @@
                               }
                             }
                           },
-                          "description": "Headers as sent/received; Authorization, Proxy-Authorization, Cookie, Set-Cookie, X-Api-Key and X-Auth-Token values are redacted."
+                          "description": "Headers with authorization/cookie values redacted and names containing token, secret, api-key, apikey, csrf, xsrf or session masked whole."
                         },
                         "cookies": {
                           "type": "string",
@@ -11699,7 +11704,7 @@
                         },
                         "bodyUnavailableReason": {
                           "type": "string",
-                          "description": "pending, blocked, or navigated_away_or_evicted (bodies are readable only while the page that produced them is loaded); null when available."
+                          "description": "pending, blocked, navigated_away_or_evicted, or body_exceeds_50_MiB_limit; null when available."
                         }
                       },
                       "required": [
